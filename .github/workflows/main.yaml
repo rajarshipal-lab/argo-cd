@@ -1,0 +1,35 @@
+name: Sync Upstream Fork (Branches & Tags)
+
+on:
+  schedule:
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sync all branches and tags from upstream
+        env:
+          TOKEN: ${{ secrets.SYNC_UPSTREAM_TO_FORK_ARGOCD }}
+          FORK_REPO: ${{ github.repository }}
+          UPSTREAM_URL: https://github.com/argoproj/argo-cd.git
+        run: |
+          set -euo pipefail
+
+          git init --bare -q -b main repo.git
+          cd repo.git
+
+          git remote add upstream "$UPSTREAM_URL"
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${FORK_REPO}.git"
+
+          git fetch -q upstream --tags
+
+          # Force-update fork branches to match upstream exactly (sync-bot is untouched)
+          git push origin '+refs/remotes/upstream/*:refs/heads/*'
+
+          # Mirror all tags (force so moving tags like 'stable' update)
+          git push origin '+refs/tags/*:refs/tags/*'
